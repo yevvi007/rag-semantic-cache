@@ -1,0 +1,5 @@
+ECHO "Safely drop the index if it exists (prevents initialization crash loops)"
+FT.DROPINDEX semantic_cache_idx
+
+ECHO "Construct the core cache index contract (Must be one continuous line!)"
+FT.CREATE semantic_cache_idx ON HASH PREFIX 1 cache: SCHEMA extracted_tags TAG SEPARATOR "|" prompt_embedding VECTOR HNSW 6 TYPE FLOAT32 DIM 1024 DISTANCE_METRIC COSINE

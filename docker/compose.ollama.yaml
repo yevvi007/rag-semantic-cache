@@ -1,0 +1,28 @@
+name: rag-semantic-cache
+
+services:
+  #Local AI Inference Engine (Ollama)
+  ollama-local:
+  # Small CPU-only image. Change to official ollama/ollama for GPU.
+    image: alpine/ollama:latest
+    ports:
+      - "11434:11434" # Exposes API access to your host machine IDE/Java App
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+   # Persistent volume so you don't lose downloaded models
+    volumes:
+      - ollama_storage:/root/.ollama
+    command: serve
+    # -------------------------------------------------------------------------
+    # UNCOMMENT THE BLOCK BELOW ONLY IF YOU ARE RUNNING ON LINUX WITH AN NVIDIA GPU
+    # -------------------------------------------------------------------------
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  ollama_storage:

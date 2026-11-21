@@ -1,0 +1,71 @@
+name: rag-semantic-cache
+
+services:
+  # The Persistent RAG Layer
+  postgres-vector:
+    image: pgvector/pgvector:pg16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: knowledge_base
+    volumes:
+      - pg_data_storage:/var/lib/postgresql/data
+      - ../database/postgres-schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+
+  # The High-Speed Caching Layer
+  redis-cache:
+    image: redis/redis-stack-server:latest
+    ports:
+      - "6379:6379"
+      - "8001:8001" # Redis Insight GUI to inspect your vectors!
+    deploy:
+      resources:
+        limits:
+          memory: 1G # Keeps Redis tightly optimized
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  # Ephemeral Service: Safely applies the index schema after Redis is fully
+  # initialized
+  redis-schema-loader:
+    image: redis/redis-stack-server:latest
+    volumes:
+      - ../database/redis-schema.redis:/tmp/redis-schema.redis
+    depends_on:
+      redis-cache:
+        condition: service_healthy # Wait for the healthcheck to say "PONG"
+    entrypoint: >
+      /bin/sh -c "cat /tmp/redis-schema.redis | redis-cli -h redis-cache"
+
+  ai-service:
+    build: ./ai-service
+    container_name: ai-service
+    ports:
+      - "8002:8002"
+    environment:
+      - BI_MODEL_NAME=${EMBEDDING_MODEL_NAME}
+      - CROSS_MODEL_NAME=${RERANKER_MODEL_NAME}
+      - OMP_NUM_THREADS=1
+      - MKL_NUM_THREADS=1
+    restart: unless-stopped
+    volumes:
+      # Maps a local folder to the container cache so downloaded models
+      # are never lost
+      - hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+
+volumes:
+  pg_data_storage:
+  hf_cache:
