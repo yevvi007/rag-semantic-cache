@@ -59,7 +59,7 @@ docker compose up -d
 
 if [ -n "$USE_OLLAMA" ];
 then
-    OLLAMA_CONTAINER_ID=$(docker compose -f docker/compose.yaml ps -q ollama-local)
+    OLLAMA_CONTAINER_ID=$(docker compose ps -q ollama-local)
     echo "Waiting for local Ollama engine container endpoint to stabilize..."
     until docker exec "$OLLAMA_CONTAINER_ID" ollama list >/dev/null 2>&1; do
         sleep 1
@@ -75,7 +75,7 @@ then
 but JUDGE_MODEL_NAME environment variable is not defined." >&2
             exit 1
         fi
-        ensure_ollama_model "$OLLAMA_JUDGE_MODEL"
+        ensure_ollama_model "$JUDGE_MODEL_NAME"
     fi
 
     if [ "$EMBED_PROVIDER" = "OLLAMA" ]; then

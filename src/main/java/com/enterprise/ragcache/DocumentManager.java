@@ -39,7 +39,7 @@ public class DocumentManager {
      * Scans a target directory path and ingestion loops all valid JSON
      * documents.
      */
-    public void ingestJsonDocuments(String directoryPath) throws Exception {
+    public void ingestJsonDocuments(String directoryPath) {
         File docsDir = new File(directoryPath);
         File[] files = docsDir.listFiles(
             (dir, name) -> name.endsWith(".json"));
@@ -69,7 +69,8 @@ public class DocumentManager {
                 for (TextSegment segment : segments) {
                     String chunkText = segment.text();
 
-                    // Compute Nomic text-embedding coordinates with proper doc prefix headers
+                    // Compute text-embedding coordinates with proper doc
+                    // prefix headers
                     float[] embedding =
                         modelRegistry.generateEmbedding("search_document: " +
                             chunkText);
@@ -82,9 +83,9 @@ public class DocumentManager {
                     docStore.insertDocumentChunk(structuredTitle, chunkText,
                         embedding);
                 }
-            } catch (Exception e) {
+            } catch (Exception ex) {
                 System.err.println("Failed to process individual file [" +
-                    file.getName() + "]: " + e.getMessage());
+                    file.getName() + "]: " + ex.getMessage());
                 // Continue to the next file rather than crashing the whole
                 // batch ingestion run
             }

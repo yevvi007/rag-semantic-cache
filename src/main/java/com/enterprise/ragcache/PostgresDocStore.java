@@ -5,6 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -137,7 +138,7 @@ public class PostgresDocStore implements AutoCloseable {
     }
 
     public void insertDocumentChunk(String title, String content,
-        float[] embedding) throws Exception {
+        float[] embedding) {
         final String sql = """
             INSERT INTO enterprise_documents (document_title, text_content, \
             embedding) VALUES (?, ?, ?::vector);""";
@@ -149,6 +150,9 @@ public class PostgresDocStore implements AutoCloseable {
             stmt.setString(2, content);
             stmt.setObject(3, Arrays.toString(Utils.alignVector(embedding)));
             stmt.executeUpdate();
+        } catch(SQLException ex) {
+            throw new DocumentStorageException(
+                "Failed to insert document chunk for title: " + title, ex);
         }
     }
 
@@ -157,6 +161,17 @@ public class PostgresDocStore implements AutoCloseable {
         if (dataSource != null) {
             logger.info("Disposing active Hikari connection pool...");
             dataSource.close();
+        }
+    }
+
+    public static class DocumentStorageException extends RuntimeException {
+    
+        public DocumentStorageException(String message) {
+            super(message);
+        }
+
+        public DocumentStorageException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 }

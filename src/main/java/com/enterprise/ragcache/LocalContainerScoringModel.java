@@ -9,7 +9,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 
 /**
  * Class that fulfills LangChain4j's ScoringModel contract 
@@ -22,7 +24,7 @@ public class LocalContainerScoringModel implements ScoringModel {
     private final Gson gson = new Gson();
 
     public LocalContainerScoringModel(String baseUrl) {
-        this.url = baseUrl + "/rerank";
+        this.url = baseUrl.replaceAll("/+$", "") + "/rerank";
     }
 
     @Override
@@ -52,12 +54,17 @@ public class LocalContainerScoringModel implements ScoringModel {
             RerankResponse responseData = gson.fromJson(response.body(),
                 RerankResponse.class);
 
+            if (responseData == null || responseData.data == null) {
+                throw new JsonParseException(
+                    "Missing result in container response");
+            }
             List<Double> scores = responseData.data.stream()
                 .map(scoreObj -> scoreObj.relevance_score).toList();
 
             return Response.from(scores);
         } catch (Exception ex) {
-            throw new RuntimeException("Failed to fetch scores from container",
+            throw new RuntimeException(
+                "Failed to fetch scores from container: " + ex.getMessage(),
                 ex);
         }
     }

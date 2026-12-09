@@ -16,7 +16,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1.5G
+          memory: 768M
 
   # The High-Speed Caching Layer
   redis-cache:
@@ -27,7 +27,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G # Keeps Redis tightly optimized
+          memory: 512M # Keeps Redis tightly optimized
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -52,8 +52,8 @@ services:
     ports:
       - "8002:8002"
     environment:
-      - BI_MODEL_NAME=${EMBEDDING_MODEL_NAME}
-      - CROSS_MODEL_NAME=${RERANKER_MODEL_NAME}
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME}
+      - RERANKER_MODEL_NAME=${RERANKER_MODEL_NAME}
       - OMP_NUM_THREADS=1
       - MKL_NUM_THREADS=1
     restart: unless-stopped
@@ -64,7 +64,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1.5G
+          memory: 2.25G
 
 volumes:
   pg_data_storage:

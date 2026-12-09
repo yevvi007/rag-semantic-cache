@@ -1,5 +1,7 @@
 package com.enterprise.ragcache;
 
+import java.util.Locale;
+
 import io.github.cdimascio.dotenv.Dotenv;
 
 public class SystemConfig {
@@ -57,6 +59,32 @@ public class SystemConfig {
                 "Invalid double value for required environment variable " +
                 key);
         }
+    }
+
+    public static boolean getBoolean(String key, boolean defaultValue) {
+        return getBooleanHelper(key, defaultValue, false);
+    }
+
+    public static boolean getRequiredBoolean(String key) {
+        return getBooleanHelper(key, false, true);
+    }
+
+    private static boolean getBooleanHelper(String key,
+        boolean defaultValue, boolean isRequired) {
+        String raw = System.getenv(key);
+        if (raw == null || raw.isBlank()) {
+            if (isRequired) {
+                throw new IllegalArgumentException();
+            }
+            return defaultValue;
+        }
+
+        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+            case "true", "1", "yes", "on" -> true;
+            case "false", "0", "no", "off" -> false;
+            default -> throw new IllegalArgumentException(
+                "Invalid boolean value for environment variable " + key);
+        };
     }
 
 }

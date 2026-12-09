@@ -29,6 +29,11 @@ public class SemanticPromptNormalizer {
 
     private static final Pattern EXCESS_WHITESPACE = Pattern.compile("\\s+");
 
+    // Only unwrap quotes around multi-word phrases (2+ words); preserve
+    // empty quotes ("") and single-token literals ("-v", ",")
+    private static final Pattern MULTI_WORD_QUOTES =
+        Pattern.compile("\"\\s*([a-zA-Z0-9._-]+(?:\\s+[a-zA-Z0-9._-]+)+)\\s*\"");
+
     private final TagExtractor tagExtractor;
 
     public SemanticPromptNormalizer(TagExtractor tagExtractor) {
@@ -62,6 +67,14 @@ public class SemanticPromptNormalizer {
                 String boundaryRegex = "(?<!\\w)" + Pattern.quote(rawTag) +
                     "(?!\\w)";
                 Matcher matcher = Pattern.compile(boundaryRegex).matcher(processed);
+
+                if (matcher.find()) {
+                    processed = matcher.replaceAll(
+                        Matcher.quoteReplacement(placeholder));
+                    String cleanTag = unwrapPhraseQuotes(
+                        tagExtractor.normalizeTagWhitespace(rawTag));
+                    protectionVault.put(placeholder, cleanTag);
+                }
 
                 if (matcher.find()) {
                     processed = matcher.replaceAll(Matcher.quoteReplacement(placeholder));
@@ -99,4 +112,13 @@ public class SemanticPromptNormalizer {
         } while (processedPrompt.contains(placeholder));
         return placeholder;
     }
+
+    // We remove quotes from multi-word tags so that they don't
+    // pollute the normalized prompt. Thus,
+    // "Where is "Master Registry" file?" and "Where is Master Registry file?"
+    // will result in the same normlzied query.
+    private String unwrapPhraseQuotes(String text) {
+        return MULTI_WORD_QUOTES.matcher(text).replaceAll("$1");
+    }
+
 }

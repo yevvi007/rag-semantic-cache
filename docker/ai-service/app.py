@@ -2,11 +2,18 @@ import os
 import torch
 import json
 import numpy as np
+import re
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from pydantic import BaseModel, Field, ConfigDict
+
+# Redis reranker model doesn't work properly with sentences starting in lower-case.
+# So we make sure to upper-case each sentence.
+def sentence_case(text: str) -> str:
+    text = text.strip()
+    return re.sub(r'(^|[.!?]+\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), text)
 
 torch.set_num_threads(1)
 
@@ -21,7 +28,7 @@ CROSS_MODEL_NAME = os.getenv(
     "cross-encoder/quora-distilroberta-base")
 
 bi_encoder = SentenceTransformer(BI_MODEL_NAME, trust_remote_code=True)
-cross_encoder = CrossEncoder(CROSS_MODEL_NAME)
+cross_encoder = CrossEncoder(CROSS_MODEL_NAME, trust_remote_code=True)
 
 # Inspect actual loaded model names from the initialized objects
 loaded_bi_name = getattr(bi_encoder[0].auto_model.config, "_name_or_path", "unknown")
@@ -33,6 +40,8 @@ label2id = getattr(cross_encoder.model.config, "label2id", {})
 norm_labels = {k.lower(): v for k, v in label2id.items()}
 CONTRA_IDX = norm_labels.get("contradiction", 0)
 ENTAIL_IDX = norm_labels.get("entailment", 1)
+
+is_cased_reranker = not getattr(cross_encoder.tokenizer, "do_lower_case", False)
 
 print("=" * 60, flush=True)
 print(f"Bi-Encoder Loaded   : {loaded_bi_name}", flush=True)
@@ -122,8 +131,13 @@ async def score_pairs(data: OpenAIRerankRequest):
     docs = [data.documents] if isinstance(data.documents, str) else data.documents
     if not docs:
         return {"object": "list", "data": [], "model": data.model}
-        
-    pairs = [[data.query, doc] for doc in docs]
+
+    if is_cased_reranker:
+        norm_query = sentence_case(data.query)
+        pairs = [[norm_query, sentence_case(doc)] for doc in docs]
+    else:
+        pairs = [[data.query, doc] for doc in docs]
+
     raw_scores = cross_encoder.predict(pairs)
     
     if getattr(raw_scores, "ndim", 1) == 2:

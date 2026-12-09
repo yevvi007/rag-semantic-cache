@@ -1,9 +1,7 @@
 package com.enterprise.ragcache;
 
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * High-performance deterministic token tag extractor replacing heavy NLP
@@ -18,7 +16,16 @@ public class TagExtractor {
         // Verbs / Auxiliaries
         "do", "does", "did", "is", "are", "was", "were", "can", "could", "should",
         "would", "will", "shall", "may", "might", "must", "have", "has", "had",
-        "go", "get", "make", "let", "use", "try", "run",
+        "go", "get", "make", "let", "use", "try", "run", "show",
+        // To detect contractions "can't" and "won't" after "n't" is stripped
+        "ca", "wo",
+        // Common prompt-starting imperative & explanatory verbs
+        "upgrade", "check", "update", "install", "configure", "setup", "deploy",
+        "fix", "debug", "resolve", "troubleshoot", "verify", "test", "validate",
+        "create", "add", "remove", "delete", "list", "find", "search", "fetch",
+        "explain", "describe", "compare", "summarize", "define", "calculate",
+        "convert", "enable", "disable", "start", "stop", "restart", "reset",
+        "migrate", "inspect", "command", "steps", "give",
         // Pronouns & Articles
         "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her",
         "our", "their", "this", "that", "these", "those", "the", "a", "an",
@@ -30,24 +37,43 @@ public class TagExtractor {
         "please", "thanks", "thank", "hello", "hi", "hey"
     );
 
+    // Words that are always capitalized in English even mid-sentence
+    // (never proper nouns)
+    private static final Set<String> ALWAYS_STOP_WORDS = Set.of("i");
+
     private static final Pattern SENTENCE_SPLIT_PATTERN =
         Pattern.compile("(?<=[.!?])\\s+");
+
+    // Matches standard English possessives and contractions at the end of
+    // a word (supports both straight ' and curly ’ apostrophes)
+    private static final Pattern ENGLISH_CLITIC_SUFFIX = Pattern.compile(
+        "(?<=[a-zA-Z0-9])(n['’]t|['’](?:s|re|ve|ll|d|m)|['’])$",
+        Pattern.CASE_INSENSITIVE
+    );
 
     private static final Pattern HAS_NON_LETTER =
         Pattern.compile(".*[^a-zA-Z].*");
 
     // Note: Includes [, ], {, } so orphaned/mismatched brackets get stripped
-    // from normal tokens
+    // from normal tokens, but we should preserve something like items[0].
+    // Currently we don't check for cases like items0], (which is user's typo
+    // anyway).
     private static final Pattern CLEAN_PUNCTUATION =
-        Pattern.compile("^[.,?!;:()\\[\\]{}]+|[.,?!;:()\\[\\]{}]+$");
+        Pattern.compile("^[.,?!;:)\\]}]+|[.,?!;:(\\[{]+$");
 
     private static final Pattern WHITESPACE_NORMALIZE =
         Pattern.compile("\\s+");
 
-    // Currently we could have used static methods instead of an instance,
-    // but this can change if we need to read config properties.
-    public TagExtractor() {}
+    private final boolean enforceOrderedTags;
 
+    public TagExtractor(boolean enforceOrderedTags) {
+        this.enforceOrderedTags = enforceOrderedTags;
+    }
+
+    public TagExtractor() {
+        this(true);
+    }
+    
     /**
      * Step 1: Extracts exact raw tags from the text without lowercasing or
      * altering whitespace.
@@ -82,6 +108,11 @@ public class TagExtractor {
                     continue;
                 }
 
+                token = ENGLISH_CLITIC_SUFFIX.matcher(token).replaceAll("");
+                if (token.isEmpty()) {
+                    continue;
+                }
+
                 // Token contains any non-letter character (digits, paths,
                 // extensions, dashes)
                 if (HAS_NON_LETTER.matcher(token).matches()) {
@@ -90,8 +121,10 @@ public class TagExtractor {
                 }
 
                 // Capitalized words mid-sentence or non-stop-words at index 0
-                if (Character.isUpperCase(token.charAt(0)) && (i != 0 ||
-                    !FIRST_WORD_STOP_WORDS.contains(token.toLowerCase()))) {
+                String lowerToken = token.toLowerCase();
+                if (Character.isUpperCase(token.charAt(0)) &&
+                    !ALWAYS_STOP_WORDS.contains(lowerToken) &&
+                    (i != 0 || !FIRST_WORD_STOP_WORDS.contains(lowerToken))) {
                     rawTags.add(token);
                 }
             }
@@ -146,11 +179,10 @@ public class TagExtractor {
      * Note that this does not do escaping needed for queries.
      */
     public List<String> toNormalizedTags(List<String> rawTags) {
-        return rawTags.stream()
-            .map(this::normalizeTag)
-            .distinct()
-            .sorted()
-            .toList();
+        return enforceOrderedTags ?
+            rawTags.stream().map(this::normalizeTag).toList() :
+            rawTags.stream().map(this::normalizeTag).distinct()
+                .sorted().toList();
     }
 
     /**

@@ -1,0 +1,207 @@
+{
+  "seeds": [
+    {
+      "id": "seed_router_8443",
+      "prompt": "How do I restart the {{NS}} router on port 8443?",
+      "answer": "Run 'systemctl restart edge-router@8443' on the {{NS}} gateway node."
+    },
+    {
+      "id": "seed_port_map_80_8080",
+      "prompt": "How to map port 80 to container port 8080 in {{NS}} Docker?",
+      "answer": "Use '-p 80:8080' so host port 80 forwards traffic to container port 8080 in {{NS}}."
+    },
+    {
+      "id": "seed_nginx_ssl_docker",
+      "prompt": "How do I configure SSL encryption on {{NS}} Nginx v1.25 running in Docker?",
+      "answer": "Mount fullchain.pem and privkey.pem into /etc/nginx/ssl inside the {{NS}} Nginx v1.25 container."
+    },
+    {
+      "id": "seed_kafka_aws_9092",
+      "prompt": "How do I restart the {{NS}} Kafka broker on AWS port 9092?",
+      "answer": "Execute 'kafka-server-stop.sh && kafka-server-start.sh' on the {{NS}} AWS broker listening on 9092."
+    },
+    {
+      "id": "seed_apollo_orbit",
+      "prompt": "What is the orbital altitude of {{NS}} Apollo?",
+      "answer": "The {{NS}} Apollo spacecraft maintains a 110 km circular lunar parking orbit."
+    },
+    {
+      "id": "seed_upgrade_path",
+      "prompt": "How do I upgrade {{NS}} HyperionDB from v1.2 to v1.3?",
+      "answer": "Run 'hyperion-cli migrate --from 1.2 --to 1.3' on the {{NS}} cluster."
+    },
+    {
+      "id": "seed_failover_east",
+      "prompt": "How do I trigger manual failover for {{NS}} Redis in prod-east?",
+      "answer": "Run 'redis-cli -h sentinel-east SENTINEL FAILOVER {{NS}}-mymaster'."
+    },
+    {
+      "id": "seed_quoted_config",
+      "prompt": "Where is the \"{{NS}} Master Registry\" v1 YAML config file stored on Linux?",
+      "answer": "It is located at /etc/ragcache/{{NS}}-registry.yaml on Linux hosts."
+    }
+
+  ],
+  "testCases": [
+    {
+      "name": "Lane A - Conversational filler, casing, and punctuation",
+      "category": "lane_a_normalization",
+      "query": "Hey, can you please tell me how do i restart the {{NS}} router on port 8443?!",
+      "expectedLane": "LANE_A",
+      "expectedSeedId": "seed_router_8443",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane B - Possessive tag normalization (Apollo's -> Apollo)",
+      "category": "lane_b_possessive",
+      "query": "Please tell me what is {{NS}} Apollo's orbital altitude.",
+      "expectedLane": "LANE_B",
+      "expectedSeedId": "seed_apollo_orbit",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane A - Excess whitespace inside quoted tag",
+      "category": "lane_a_enclosure_whitespace",
+      "query": "Where is the \"  {{NS}}   Master Registry  \" v1 YAML config file stored on Linux?",
+      "expectedLane": "LANE_A",
+      "expectedSeedId": "seed_quoted_config",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane A - Direct exact repeat on port mapping",
+      "category": "lane_a_exact",
+      "query": "How to map port 80 to container port 8080 in {{NS}} Docker?",
+      "expectedLane": "LANE_A",
+      "expectedSeedId": "seed_port_map_80_8080",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane B - Interrogative paraphrase with identical tags (router 8443)",
+      "category": "lane_b_paraphrase",
+      "query": "What are the steps to restart the {{NS}} router on port 8443?",
+      "expectedLane": "LANE_B",
+      "expectedSeedId": "seed_router_8443",
+      "verifyPromotion": true
+    },
+    {
+      "name": "Lane B - Interrogative paraphrase with identical tags (Docker port 80 -> 8080)",
+      "category": "lane_b_paraphrase",
+      "query": "What are the steps to map port 80 to container port 8080 in {{NS}} Docker?",
+      "expectedLane": "LANE_B",
+      "expectedSeedId": "seed_port_map_80_8080",
+      "verifyPromotion": true
+    },
+    {
+      "name": "Lane B - Interrogative paraphrase with identical tags (HyperionDB v1.2 -> v1.3)",
+      "category": "lane_b_paraphrase",
+      "query": "What are the steps to upgrade {{NS}} HyperionDB from v1.2 to v1.3?",
+      "expectedLane": "LANE_B",
+      "expectedSeedId": "seed_upgrade_path",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane B - Interrogative paraphrase with identical tags (Redis prod-east failover)",
+      "category": "lane_b_paraphrase",
+      "query": "What are the steps to trigger manual failover for {{NS}} Redis in prod-east?",
+      "expectedLane": "LANE_B",
+      "expectedSeedId": "seed_failover_east",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane C - 0.80 Jaccard cushion (SSL omitted, Nginx v1.25 + Docker + NS kept)",
+      "category": "lane_c_jaccard",
+      "query": "How can I set up encryption on {{NS}} Nginx v1.25 inside a Docker container?",
+      "expectedLane": "LANE_C",
+      "expectedSeedId": "seed_nginx_ssl_docker",
+      "verifyPromotion": true
+    },
+    {
+      "name": "Lane C - 0.80 Jaccard cushion (Apache added before Kafka on AWS 9092)",
+      "category": "lane_c_jaccard",
+      "query": "What are the steps to restart the {{NS}} Apache Kafka broker on AWS port 9092?",
+      "expectedLane": "LANE_C",
+      "expectedSeedId": "seed_kafka_aws_9092",
+      "verifyPromotion": true
+    },
+    {
+      "name": "Lane C - Same tags, deeper phrasing shift (router listening on port 8443)",
+      "category": "lane_c_phrasing_shift",
+      "query": "Give me commands to restart {{NS}} router listening on port 8443.",
+      "expectedLane": "LANE_C",
+      "expectedSeedId": "seed_router_8443",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Lane C - 0.75 Jaccard cushion (YAML omitted, quoted tag + v1 + Linux kept)",
+      "category": "lane_c_jaccard",
+      "query": "How do I locate the \"{{NS}} Master Registry\" v1 configuration file on Linux?",
+      "expectedLane": "LANE_C",
+      "expectedSeedId": "seed_quoted_config",
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Directional port swap (80 -> 8080 vs 8080 -> 80, identical template)",
+      "category": "miss_directional_swap",
+      "query": "How to map port 8080 to container port 80 in {{NS}} Docker?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Directional port swap with high cross-encoder phrasing ('What are the steps...')",
+      "category": "miss_directional_swap_tricky",
+      "query": "What are the steps to map port 8080 to container port 80 in {{NS}} Docker?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Directional version downgrade swap (v1.2 -> v1.3 vs v1.3 -> v1.2)",
+      "category": "miss_directional_version",
+      "query": "How do I downgrade {{NS}} HyperionDB from v1.3 to v1.2?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Different port number (8443 vs 9443)",
+      "category": "miss_parameter_mismatch",
+      "query": "How do I restart the {{NS}} router on port 9443?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Different region identifier (prod-east vs prod-west)",
+      "category": "miss_region_mismatch",
+      "query": "How do I trigger manual failover for {{NS}} Redis in prod-west?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Different software version (Nginx v1.25 vs v2.0)",
+      "category": "miss_version_mismatch",
+      "query": "How do I configure SSL encryption on {{NS}} Nginx v2.0 running in Docker?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Same tags (router, 8443), completely different operational intent",
+      "category": "miss_intent_divergence",
+      "query": "Why is the {{NS}} router dropping TLS handshakes on port 8443?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    },
+    {
+      "name": "Miss - Unrelated enterprise topic",
+      "category": "miss_unrelated",
+      "query": "What is the {{NS}} corporate policy for expense reimbursement?",
+      "expectedLane": "MISS",
+      "expectedSeedId": null,
+      "verifyPromotion": false
+    }
+  ]
+}

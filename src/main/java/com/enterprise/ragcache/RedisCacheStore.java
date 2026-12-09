@@ -22,6 +22,11 @@ public class RedisCacheStore implements AutoCloseable {
     private static final String TAG_SEPARATOR = "|";
     private static final String TAG_SEPARATOR_REGEX = "\\|";
 
+    // For unit tests.
+    RedisCacheStore(RedisClient client) {
+        this.client = client;
+    }
+
     public RedisCacheStore() {
         String host = SystemConfig.getString("REDIS_HOST", "localhost");
         int port = SystemConfig.getInt("REDIS_PORT", 6379);
@@ -129,6 +134,12 @@ public class RedisCacheStore implements AutoCloseable {
             }
 
             String cachedResponse = client.get(responseKey);
+            if (cachedResponse == null) {
+                // Response expired right before/during KNN search,
+                // skip stale entry
+                continue;
+            }
+
             double similarityScore = 1.0 - Double.parseDouble(
                 doc.getString("vector_score"));
 

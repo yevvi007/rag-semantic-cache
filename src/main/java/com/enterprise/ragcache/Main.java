@@ -37,11 +37,15 @@ public class Main {
             docStore = new PostgresDocStore();
             cacheStore = new RedisCacheStore();
 
-            tagExtractor = new TagExtractor();
+            boolean enforceOrderedTags = SystemConfig.getBoolean(
+                "CACHE_ENFORCE_ORDERED_TAGS", true);
+
+            tagExtractor = new TagExtractor(enforceOrderedTags);
             promptNormalizer = new SemanticPromptNormalizer(tagExtractor);
             promptPreprocessor = new PromptPreprocessor(tagExtractor,
                 promptNormalizer);
-            cacheValidator = new CacheValidator(modelRegistry);
+            cacheValidator = new CacheValidator(modelRegistry,
+                enforceOrderedTags);
 
             orchestrator = new AppOrchestrator(
                 docStore, 

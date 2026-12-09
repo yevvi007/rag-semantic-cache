@@ -14,8 +14,8 @@ public class CacheValidator {
     
     private static final double SIMILARITY_THRESHOLD_DEFAULT = 0.75;
     private static final double CACHE_RERANKER_THRESHOLD_DEFAULT = 0.90;
-    private static final double MG_RERANKER_THRESHOLD_DEFAULT = 0.65;
-    private static final double JACCARD_CUSHION_LIMIT = 0.75;
+    private static final double MJ_RERANKER_THRESHOLD_DEFAULT = 0.01;
+    private static final double JACCARD_CUSHION_LIMIT_DEFAULT = 0.75;
     
     private static final Logger logger =
         LoggerFactory.getLogger(CacheValidator.class);
@@ -24,15 +24,32 @@ public class CacheValidator {
     private final double similarityThreshold;
     private final double cacheRerankerThreshold;
     private final double microJudgeRerankerThreshold;
+    private final double jaccardCushionLimit;
+    // Current rerankers are pretty bad with subtle directional swaps, e.g.
+    // "how to map port 80 to container port 8080" vs
+    // "how to map port 8080 to container port 80" and treat these queries
+    // as identical. So we have to compare tags as ordered lists to avoid
+    // extra calls to micro-judge. This can be turned off via
+    // CACHE_ENFORCE_ORDERED_TAGS env variable for rerankers that are good
+    // with subtle directional swaps.
+    private final boolean enforceOrderedTags;
 
-    public CacheValidator(ModelRegistry modelRegistry) {
+    public CacheValidator(ModelRegistry modelRegistry,
+        boolean enforceOrderedTags) {
         this.modelRegistry = modelRegistry;
         similarityThreshold = SystemConfig.getDouble(
             "CACHE_SIMILARITY_THRESHOLD", SIMILARITY_THRESHOLD_DEFAULT);
         cacheRerankerThreshold = SystemConfig.getDouble(
             "CACHE_RERANKER_THRESHOLD", CACHE_RERANKER_THRESHOLD_DEFAULT);
         microJudgeRerankerThreshold = SystemConfig.getDouble(
-            "MICRO_JUDGE_RERANKER_THRESHOLD", MG_RERANKER_THRESHOLD_DEFAULT);
+            "MICRO_JUDGE_RERANKER_THRESHOLD", MJ_RERANKER_THRESHOLD_DEFAULT);
+        jaccardCushionLimit = SystemConfig.getDouble(
+            "JACCARD_CUSHION_LIMIT", JACCARD_CUSHION_LIMIT_DEFAULT);
+        this.enforceOrderedTags = enforceOrderedTags;
+    }
+
+    public CacheValidator(ModelRegistry modelRegistry) {
+        this(modelRegistry, true);
     }
 
     /**
@@ -58,7 +75,7 @@ public class CacheValidator {
             }
 
             boolean exactTags = allTagsMatch(promptTags,
-                candidate.extractedTags());
+                candidate.extractedTags(), enforceOrderedTags);
             // Skip Jaccard computation if exactTags already matched or
             // Lane C is disabled
             boolean jaccardMatch = exactTags || (hasMicroJudge &&
@@ -157,17 +174,18 @@ public class CacheValidator {
     }
 
     private boolean allTagsMatch(List<String> promptTags,
-        List<String> cachedTags) {
-        // We check for strict equality between sets. Note that TagExtractor
-        // already removed duplicates from the passed lists
-        return promptTags.size() == cachedTags.size() &&
-            new HashSet<>(promptTags).containsAll(cachedTags);
+        List<String> cachedTags, boolean enforceOrder) {
+        return enforceOrder ? promptTags.equals(cachedTags) :
+            // Note that if CACHE_ENFORCE_ORDERED_TAGS is false, the duplicate
+            // elements have already been removed.
+            (promptTags.size() == cachedTags.size() &&
+                new HashSet<>(promptTags).containsAll(cachedTags));
     }
 
     private boolean passesJaccardCushion(List<String> promptTags,
         List<String> cachedTags) {
         return calculateJaccardSimilarity(promptTags, cachedTags) >=
-            JACCARD_CUSHION_LIMIT;
+            jaccardCushionLimit;
     }
 
     private double calculateJaccardSimilarity(List<String> listA,
@@ -194,6 +212,7 @@ public class CacheValidator {
         try {
             String rawResponse =
                 modelRegistry.invokeMicroJudge(validationPrompt).trim();
+            logger.debug("Micro-judge raw response: \"{}\"", rawResponse);
             if (rawResponse.isEmpty())
                 return -1;
 
@@ -232,20 +251,14 @@ public class CacheValidator {
         }
 
         String validationPrompt = """
-            Task: Determine if the INCOMING_QUERY matches the exact technical intent of any item in the CACHED_OPTIONS list.
-
-            Rules:
-            1. Target systems, parameters, and structural subjects must match perfectly.
-            2. If the INCOMING_QUERY introduces a new constraint, parameter, or detail that is completely missing or unimplied in an option, that option is a mismatch.
-            3. Trust your general knowledge of phrasing, synonyms, and language intent to determine if an option completely satisfies the incoming query.
-
-            Output Format:
-            - If a match is found, output exactly the index number of that match (e.g., '1', '2', or '3'). If MORE THAN ONE option matches, output the LOWEST index number among the matches.
-            - If no matches are found, output exactly 'NONE'.
-            - Followed by a new line and a 1-sentence engineering reason for telemetry logs.
+            Task: Check the CACHED_QUERIES in order (1, 2, 3...) and find \
+            the FIRST cached query whose answer would also completely and \
+            accurately answer the INCOMING_QUERY. \
+            Output ONLY the number of that cached query (e.g. 1) or NONE. \
+            Do not write any explanation.
 
             INCOMING_QUERY: "%s"
-            CACHED_OPTIONS:
+            CACHED_QUERIES:
             %s"""
             .formatted(incomingPrompt, optionsBuilder.toString());
 

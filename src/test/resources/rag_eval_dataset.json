@@ -1,0 +1,89 @@
+{
+  "documents": [
+    {
+      "id": "doc-grpc-timeout",
+      "title": "{{NS}} gRPC Gateway Timeout Policy",
+      "content": "The {{NS}} gRPC edge gateway enforces a strict 4500ms deadline on unary RPC calls and returns status code DEADLINE_EXCEEDED (4) when upstream workers stall."
+    },
+    {
+      "id": "doc-kafka-retention",
+      "title": "{{NS}} Kafka Audit Topic Configuration",
+      "content": "Audit event topics in {{NS}} Kafka clusters use cleanup.policy=compact,delete with a mandatory 168-hour retention window and snappy compression."
+    },
+    {
+      "id": "doc-vault-rotation",
+      "title": "{{NS}} HashiCorp Vault Secret Rotation",
+      "content": "Dynamic PostgreSQL credentials leased from {{NS}} Vault expire automatically after 12 hours and require renewal at the 6-hour mark via /v1/sys/leases/renew."
+    },
+    {
+      "id": "doc-error-code-x99",
+      "title": "{{NS}} Hardware Telemetry Error Reference",
+      "content": "Error code ERR_THERMAL_X99 on {{NS}} edge nodes indicates heatsink sensor drift above 88C and triggers automatic workload shedding."
+    }
+  ],
+  "testCases": [
+    {
+      "name": "Semantic retrieval: gRPC deadline duration",
+      "query": "How long does the {{NS}} gRPC gateway wait before timing out a unary call?",
+      "expectedDocId": "doc-grpc-timeout",
+      "expectedPromptSnippets": [
+        "4500ms deadline",
+        "DEADLINE_EXCEEDED"
+      ],
+      "mockLlmResponse": {
+        "isAnswerable": true,
+        "isAuthoritative": true,
+        "answer": "The gateway enforces a 4500ms deadline.",
+        "suggestedTtlSeconds": 86400
+      },
+      "expectCached": true
+    },
+    {
+      "name": "Hybrid FTS + Vector retrieval: exact error code lookup",
+      "query": "What causes ERR_THERMAL_X99 on {{NS}} nodes?",
+      "expectedDocId": "doc-error-code-x99",
+      "expectedPromptSnippets": [
+        "ERR_THERMAL_X99",
+        "heatsink sensor drift above 88C"
+      ],
+      "mockLlmResponse": {
+        "isAnswerable": true,
+        "isAuthoritative": true,
+        "answer": "ERR_THERMAL_X99 is caused by heatsink sensor drift above 88C.",
+        "suggestedTtlSeconds": 86400
+      },
+      "expectCached": true
+    },
+    {
+      "name": "Semantic retrieval: Vault lease renewal endpoint",
+      "query": "Which API path renews dynamic database leases in {{NS}} Vault?",
+      "expectedDocId": "doc-vault-rotation",
+      "expectedPromptSnippets": [
+        "/v1/sys/leases/renew",
+        "12 hours"
+      ],
+      "mockLlmResponse": {
+        "isAnswerable": true,
+        "isAuthoritative": true,
+        "answer": "Renew leases via /v1/sys/leases/renew before the 12-hour expiration.",
+        "suggestedTtlSeconds": 86400
+      },
+      "expectCached": true
+    },
+    {
+      "name": "Guardrail test: Unanswerable / missing corpus topic must NOT be cached",
+      "query": "What is the office cafeteria lunch menu for {{NS}} employees?",
+      "expectedDocId": null,
+      "expectedPromptSnippets": [
+        "User Prompt: \"What is the office cafeteria lunch menu"
+      ],
+      "mockLlmResponse": {
+        "isAnswerable": false,
+        "isAuthoritative": false,
+        "answer": "I do not have documentation regarding the cafeteria menu.",
+        "suggestedTtlSeconds": 0
+      },
+      "expectCached": false
+    }
+  ]
+}
