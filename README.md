@@ -12,30 +12,47 @@ Designed as an architectural exploration and evaluation harness, this project ad
 
 Incoming queries pass through three progressively deeper cache validation lanes before falling back to PostgreSQL hybrid search and primary LLM synthesis. When a semantic hit occurs in Lane B or Lane C, the new query phrasing is asynchronously promoted to Lane A for instant future lookups.
 
-```mermaid
-flowchart TD
-    Query([Incoming User Query]) --> Preproc[Prompt Preprocessor<br/>Tag Extraction & Normalization]
-    Preproc --> LaneA{Lane A: Exact Hash<br/>Redis Key Lookup}
-    
-    LaneA -- Hit --> Return([Return Cached Answer])
-    LaneA -- Miss --> Embed[Generate Dense Embedding<br/>Local FastAPI / SentenceTransformers]
-    
-    Embed --> KNN[Redis Stack HNSW KNN Search<br/>+ Tag Pre-filtering]
-    KNN --> Rerank[Batched Cross-Encoder Reranking]
-    
-    Rerank --> LaneB{Lane B: Exact Tags<br/>& Score >= 0.90}
-    LaneB -- Hit --> Promote[Async Promotion to Lane A]
-    Promote --> Return
-    
-    LaneB -- Miss --> LaneC{Lane C: Jaccard Overlap >= 0.75<br/>& Micro-Judge LLM Approval}
-    LaneC -- Hit --> Promote
-    LaneC -- Miss --> HybridRAG[RAG Fallback: PostgreSQL Hybrid Search<br/>pgvector Cosine + FTS via RRF]
-    
-    HybridRAG --> HeavyLLM[Primary LLM Synthesis<br/>Structured JSON Output + Dynamic TTL]
-    HeavyLLM --> Guardrail{isAnswerable?}
-    Guardrail -- Yes --> Store[Store in Redis Cache]
-    Guardrail -- No --> Return
-    Store --> Return
+```text
+Incoming User Query
+        │
+        ▼
+[ Prompt Preprocessor ] ──► Extract technical tags & normalize phrasing
+        │
+        ▼
+┌───────────────────────────────┐
+│ Lane A: Exact Hash Lookup     │──(Hit)─────────────────────────────┐
+│ (Redis SHA-256 Key)           │                                    │
+└───────────────┬───────────────┘                                    │
+                │ (Miss)                                             │
+                ▼                                                    │
+[ Local Embedding + Cross-Encoder ] (FastAPI / SentenceTransformers) |
+                │                                                    │
+                ▼                                                    │
+┌───────────────────────────────┐                                    │
+│ Lane B: Vector + Reranker     │──(Hit)──► [Async Promote] ─────────┤
+│ (Exact Tags & Score >= 0.90)  │                                    │
+└───────────────┬───────────────┘                                    │
+                │ (Miss)                                             │
+                ▼                                                    │
+┌───────────────────────────────┐                                    │
+│ Lane C: Jaccard + Micro-Judge │──(Hit)──► [Async Promote] ─────────┤
+│ (Overlap >= 0.75 + LLM Check) │                                    │
+└───────────────┬───────────────┘                                    │
+                │ (Miss)                                             │
+                ▼                                                    │
+┌───────────────────────────────┐                                    │
+│ RAG Fallback: Hybrid Search   │                                    │
+│ (pgvector Cosine + FTS RRF)   │                                    │
+└───────────────┬───────────────┘                                    │
+                │                                                    │
+                ▼                                                    │
+[ Primary LLM Synthesis ] ──► JSON Output + Dynamic TTL              │
+                │                                                    │
+                ├──(isAnswerable = true)──► [Store in Redis] ────────┤
+                │                                                    │
+                └──(isAnswerable = false)────────────────────────────┤
+                                                                     ▼
+                                                          Return Final Answer
 ```
 
 ### Key Engineering Highlights
