@@ -71,7 +71,7 @@ public class SystemConfig {
 
     private static boolean getBooleanHelper(String key,
         boolean defaultValue, boolean isRequired) {
-        String raw = System.getenv(key);
+        String raw = dotenv.get(key);
         if (raw == null || raw.isBlank()) {
             if (isRequired) {
                 throw new IllegalArgumentException();
