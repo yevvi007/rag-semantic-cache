@@ -6,7 +6,6 @@ import com.enterprise.ragcache.PromptPreprocessor.PreprocessedPrompt;
 import com.enterprise.ragcache.PostgresDocStore.KnowledgeBlock;
 import com.google.gson.Gson;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +57,7 @@ public class AppOrchestrator {
         // Lane A: check if response already exists based on normalized prompt.
         String response = cacheStore.getResponseByKey(key);
         if (response != null) {
+            logger.info("[LANE A HIT] Exact normalized prompt match.");
             return response;
         }
 
@@ -82,11 +82,16 @@ public class AppOrchestrator {
                 laneBHit : laneCHit;
 
             if (cacheHit != null) {
-                // Asynchronously expand cache index surface area
-                // for future calls
-                CompletableFuture.runAsync(() -> promoteNewPhrasing(
-                    pp.normalizedQuery(), cacheHit.responseKey(),
-                    vectorCoordinates, pp.normalizedTags()));
+                logger.info("[LANE {} HIT] Semantic match found.",
+                    laneBHit != null ? "B" : "C");
+                // Expand cache index surface area for future calls.
+                // Do it synchronously for the console application to keep
+                // output and user prompt clean. This should be done
+                // asynchronously in a production back-end application. E.g.:
+                // CompletableFuture.runAsync(() -> promoteNewPhrasing(...));
+                promoteNewPhrasing(pp.normalizedQuery(),
+                    cacheHit.responseKey(), vectorCoordinates,
+                    pp.normalizedTags());
 
                 return cacheHit.cachedResponse();
             }

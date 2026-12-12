@@ -79,6 +79,8 @@ Incoming User Query
 * **Docker** and **Docker Compose**
 * *(Optional)* **Python 3.10+** with `datasets` and `sentence-transformers` if using the Hugging Face corpus fetcher scripts.
 
+> **Note on LLM Providers:** The primary setup and evaluation suites have been tested against cloud OpenAI-compatible endpoints (Groq) paired with the local `ai-service` embedding/reranker container. Local Ollama (`docker/compose.ollama.yaml`) has been verified for embeddings, though running a local Ollama Micro-Judge alongside `ai-service` requires additional host RAM and has not been tested end-to-end.
+
 ---
 
 ## Quickstart
